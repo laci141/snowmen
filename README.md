@@ -5,7 +5,7 @@ Let's build a snowman!
 Open `index.html` in a browser. No build step, no external libraries.
 
 Three children build a snowman on the bank of a winter stream. Their movement
-comes from `video/snowman.mp4` (80 s, no sound), made from Gemini watercolor
+comes from `video/snowman.mp4` (60 s, no sound), made from Gemini watercolor
 keyframes. The code draws it full screen and adds what changes with the hour:
 the light (dawn, warm sunrise, white noon, golden sunset with sun rays, blue
 dusk), falling snow, sparkles on the brook and the sound. The time slider seeks
@@ -17,7 +17,7 @@ without them the browser cannot seek.
 ## Controls
 
 - **Time** — scrub to any moment of the build; play / pause.
-- **Speed** — 0.5×–2× (one full day is 80 s at 1×).
+- **Speed** — 0.5×–2× (one full day is 60 s at 1×).
 - **Snowfall** — light flurry to snowstorm.
 - **Wind direction** — auto (wanders left and right) or manual; gusts and swirls on top.
 - **Sound** — master volume plus birds, bells and stream, each with its own level.
