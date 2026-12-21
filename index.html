@@ -169,92 +169,74 @@ const backOut = f => { const c = 1.9; f -= 1; return 1 + (c + 1) * f * f * f + c
 let seed = 1;
 const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
-const DURATION = 120;              // seconds for a full day at 1×
+const DURATION = 80;               // fallback day length before the film loads
 
 const canvas = document.getElementById('scene');
 const ctx = canvas.getContext('2d');
 let W = 0, H = 0, dpr = 1, isMobile = false;
 const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/* ============================== painted stages ============================== */
-// The build is told by nine watercolor paintings (img/stage-N.jpg). The code adds
-// everything that moves: slow camera drift, crossfades, the light of the hour,
-// falling snow, the sparkling brook and the sound.
-const N_STAGES = 9;
-const stages = [];
-for (let i = 0; i < N_STAGES; i++) {
-  const im = new Image();
-  im.decoding = 'async';
-  im.onload = () => { im.ok = true; buildWaterMask(i); };
-  im.src = 'img/stage-' + i + '.jpg';
-  stages.push(im);
-}
-// where the brook is: bluish, mid-tone pixels in the lower right part of each painting
-const water = [];
-function buildWaterMask(i) {
-  const im = stages[i], w = 336, h = 189;
+/* ============================== the film ============================== */
+// The children's movement comes from a video made from the Gemini watercolor
+// keyframes (video/snowman.mp4, no sound). The code adds what changes with the
+// hour: the light, falling snow, sparkles on the brook and the sound.
+const film = document.createElement('video');
+film.src = 'video/snowman.mp4';
+film.muted = true; film.loop = true; film.playsInline = true; film.preload = 'auto';
+film.setAttribute('playsinline', ''); film.setAttribute('muted', '');
+let filmReady = false;
+film.addEventListener('loadeddata', () => { filmReady = true; seekFilm(T); if (playing) film.play().catch(() => {}); });
+const poster = new Image();
+poster.onload = () => { poster.ok = true; };
+poster.src = 'video/poster.jpg';
+function seekFilm(t) { if (filmReady && film.duration) film.currentTime = clamp(t, 0, 0.9995) * film.duration; }
+
+// where the brook is: bluish, mid-tone pixels in the lower right part of the frame,
+// re-read every couple of seconds as the film moves on
+let water = null, waterAt = -99;
+const maskCanvas = document.createElement('canvas'); maskCanvas.width = 224; maskCanvas.height = 126;
+const maskCtx = maskCanvas.getContext('2d', { willReadFrequently: true });
+function updateWaterMask(src, time) {
+  if (time - waterAt < 2) return;
+  waterAt = time;
+  const w = maskCanvas.width, h = maskCanvas.height;
   try {
-    const c = document.createElement('canvas'); c.width = w; c.height = h;
-    const x = c.getContext('2d'); x.drawImage(im, 0, 0, w, h);
-    const d = x.getImageData(0, 0, w, h).data, pts = [];
-    for (let y = Math.floor(h * 0.4); y < h; y++) for (let xx = Math.floor(w * 0.35); xx < w; xx++) {
-      const k = (y * w + xx) * 4, r = d[k], gg = d[k + 1], b = d[k + 2], l = (r + gg + b) / 3;
-      if (b - r > 14 && b >= gg + 3 && l > 70 && l < 205) pts.push(xx / w, y / h);
+    maskCtx.drawImage(src, 0, 0, w, h);
+    const d = maskCtx.getImageData(0, 0, w, h).data, pts = [];
+    for (let y = Math.floor(h * 0.4); y < h; y++) for (let x = Math.floor(w * 0.35); x < w; x++) {
+      const k = (y * w + x) * 4, r = d[k], gg = d[k + 1], b = d[k + 2], l = (r + gg + b) / 3;
+      if (b - r > 14 && b >= gg + 3 && l > 70 && l < 205) pts.push(x / w, y / h);
     }
-    water[i] = new Float32Array(pts);
-  } catch (e) { water[i] = null; }   // file:// pages cannot read pixels: no sparkle then
+    water = new Float32Array(pts);
+  } catch (e) { water = null; }   // file:// pages cannot read pixels: no sparkle then
 }
 
-/* ============================== lighting ============================== */
-// T runs 0→1 over the day: dawn, sunrise, noon, sunset, dusk.
-const light = {};
-function computeLight(T) {
-  const dayF = seg(T, 0.02, 0.98);
-  const alt = Math.sin(dayF * Math.PI);
-  const night = Math.max(1 - seg(T, 0, 0.05), seg(T, 0.95, 1));
-  const warm = Math.pow(1 - alt, 2) * (1 - night * 0.5);
-  light.alt = alt; light.night = night; light.warm = warm;
-  light.sunX = L(0.04, 0.96, dayF);
-  light.sunY = 0.34 - alt * 0.36;
-  light.tint = mix(mix([255, 255, 255], [255, 198, 156], warm * 0.8), [92, 100, 164], night * 0.8);
-}
-
-function stageAt(T) {
-  const f = T * N_STAGES, i = Math.min(N_STAGES - 1, Math.floor(f)), u = f - i;
-  let next = i + 1, k = smooth(seg(u, 0.82, 1));
-  if (i === N_STAGES - 1) { next = 0; k = T > 0.985 ? smooth(seg(T, 0.985, 1)) : 0; }  // loop back at night
-  return { i, next, k, u };
-}
-function stepIndex(T) { const s = stageAt(T); return s.k > 0.5 ? s.next : s.i; }
-
-// cover-fit a painting with a slow Ken Burns drift toward the children
-function drawStage(im, alpha, u, i) {
-  if (!im || !im.ok || alpha <= 0) return;
-  const iw = im.naturalWidth, ih = im.naturalHeight;
-  const z = 1.02 + 0.035 * u;
-  const s = Math.max(W / iw, H / ih) * z;
-  const focusX = 0.46 + (i % 2 ? 0.015 : -0.015) * u, focusY = 0.58;
-  let dx = W / 2 - iw * s * focusX, dy = H / 2 - ih * s * focusY;
-  dx = clamp(dx, W - iw * s, 0); dy = clamp(dy, H - ih * s, 0);
-  ctx.globalAlpha = alpha;
-  ctx.drawImage(im, dx, dy, iw * s, ih * s);
-  ctx.globalAlpha = 1;
+function drawFilm() {
+  const src = filmReady ? film : (poster.ok ? poster : null);
+  if (!src) return;
+  const iw = filmReady ? film.videoWidth : poster.naturalWidth, ih = filmReady ? film.videoHeight : poster.naturalHeight;
+  const s = Math.max(W / iw, H / ih);
+  const dx = (W - iw * s) / 2, dy = clamp((H - ih * s) * 0.6, H - ih * s, 0);
+  ctx.drawImage(src, dx, dy, iw * s, ih * s);
   view = { dx, dy, w: iw * s, h: ih * s };
+  updateWaterMask(src, clock);
 }
 let view = { dx: 0, dy: 0, w: 1, h: 1 };
 
-function brookSparkle(i, time, alpha) {
-  const pts = water[i];
+const STEPS = [0, 0.11, 0.35, 0.40, 0.50, 0.64, 0.77, 0.89];
+function stepIndex(T) { let i = 0; for (let k = 0; k < STEPS.length; k++) if (T >= STEPS[k]) i = k; return i; }
+
+function brookSparkle(time) {
+  const pts = water;
   if (!pts || !pts.length) return;
   const n = Math.min(90, pts.length / 2), warmGold = light.warm * (1 - light.night);
   for (let j = 0; j < n; j++) {
     const k = ((j * 7919) % (pts.length / 2)) * 2;
     const tw = Math.sin(time * (2.2 + (j % 5) * 0.7) + j * 1.7);
     if (tw < 0.55) continue;
-    const a = (tw - 0.55) / 0.45 * alpha * (0.75 - light.night * 0.5);
+    const a = (tw - 0.55) / 0.45 * (0.7 - light.night * 0.5);
     const x = view.dx + pts[k] * view.w + Math.sin(time * 0.8 + j) * 3, y = view.dy + pts[k + 1] * view.h;
-    const c = mix([255, 255, 255], [255, 214, 150], warmGold);
-    ctx.fillStyle = rgb(c, a);
+    ctx.fillStyle = rgb(mix([255, 255, 255], [255, 214, 150], warmGold), a);
     ctx.beginPath(); ctx.ellipse(x, y, 2.6 + (j % 3), 1.1, 0, 0, Math.PI * 2); ctx.fill();
   }
 }
@@ -267,6 +249,20 @@ function makeGrain() {
   return ctx.createPattern(c, 'repeat');
 }
 let grainPattern = null;
+
+/* ============================== lighting ============================== */
+// T runs 0→1 over the day: dawn, sunrise, noon, sunset, dusk.
+const light = {};
+function computeLight(T) {
+  const dayF = seg(T, 0.02, 0.98);
+  const alt = Math.sin(dayF * Math.PI);
+  const night = Math.max(1 - seg(T, 0, 0.035), seg(T, 0.965, 1));
+  const warm = Math.pow(1 - alt, 2) * (1 - night * 0.5);
+  light.alt = alt; light.night = night; light.warm = warm;
+  light.sunX = L(0.04, 0.96, dayF);
+  light.sunY = 0.34 - alt * 0.36;
+  light.tint = mix(mix([255, 255, 255], [255, 198, 156], warm * 0.8), [92, 100, 164], night * 0.8);
+}
 
 
 /* ============================== snowfall (from Winter Cabin) ============================== */
@@ -458,13 +454,12 @@ function resize() {
 
 function draw() {
   computeLight(T);
-  const time = clock, st = stageAt(T);
+  const time = clock;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.imageSmoothingQuality = 'high';
   ctx.fillStyle = '#e9eef4'; ctx.fillRect(0, 0, W, H);
-  drawStage(stages[st.i], 1, st.u, st.i);
-  brookSparkle(st.i, time, 1 - st.k);
-  if (st.k > 0) { drawStage(stages[st.next], st.k, 0, st.next); brookSparkle(st.next, time, st.k); }
+  drawFilm();
+  brookSparkle(time);
   // the light of the hour: tint, warm sun glow from the sun's side, cool shade on the other
   ctx.globalCompositeOperation = 'multiply';
   ctx.fillStyle = rgb(light.tint); ctx.fillRect(0, 0, W, H);
@@ -505,7 +500,12 @@ function draw() {
 
 function step(dt) {
   clock += dt;
-  if (playing) { T += dt * speed / DURATION; if (T >= 1) T -= 1; }
+  if (filmReady && film.duration) {
+    if (film.playbackRate !== speed) film.playbackRate = speed;
+    if (playing && film.paused) film.play().catch(() => {});
+    if (!playing && !film.paused) film.pause();
+    if (!scrubbing) T = film.currentTime / film.duration;
+  } else if (playing) { T += dt * speed / DURATION; if (T >= 1) T -= 1; }
   updateWind(dt);
   stepFlakes(dt, clock);
   updateAudio(T);
@@ -534,19 +534,19 @@ const I18N = {
   hu: { _html: 'hu', title: 'Hóemberépítés', settings: 'Beállítások', time: 'Idő', speed: 'Sebesség', snow: 'Hóesés',
         snowLevels: ['Szállingózás', 'Kitartó', 'Sűrű', 'Hóvihar'], windDir: 'Szélirány', auto: 'Auto', sound: 'Hang', on: 'Be',
         birds: 'Madarak', bells: 'Csengők', stream: 'Patak', play: 'Lejátszás', pause: 'Szünet',
-        steps: ['Csendes reggel a patakparton', 'Megérkeznek a gyerekek', 'Gurulnak a hógolyók', 'A nagy golyó a helyén', 'Felemelik a középső golyót', 'Gurul a fej', 'Szem és répaorr', 'Díszítik a hóembert', 'Kész a hóember! Hurrá!'] },
+        steps: ['Megérkeznek a gyerekek', 'Gurulnak a hógolyók', 'A nagy golyó a helyén', 'Felemelik a középső golyót', 'Gurul a fej', 'Felkerül a fej, szem és répaorr', 'Díszítik a hóembert', 'Kész a hóember! Hurrá!'] },
   en: { _html: 'en', title: 'Building a Snowman', settings: 'Settings', time: 'Time', speed: 'Speed', snow: 'Snowfall',
         snowLevels: ['Light flurry', 'Steady', 'Heavy', 'Snowstorm'], windDir: 'Wind direction', auto: 'Auto', sound: 'Sound', on: 'On',
         birds: 'Birds', bells: 'Bells', stream: 'Stream', play: 'Play', pause: 'Pause',
-        steps: ['A quiet morning by the stream', 'The kids arrive', 'Rolling the snowballs', 'The big ball is in place', 'Lifting the middle ball', 'Rolling the head', 'Eyes and a carrot nose', 'Decorating the snowman', 'The snowman is ready! Hooray!'] },
+        steps: ['The kids arrive', 'Rolling the snowballs', 'The big ball is in place', 'Lifting the middle ball', 'Rolling the head', 'The head goes on, eyes and a carrot nose', 'Decorating the snowman', 'The snowman is ready! Hooray!'] },
   ro: { _html: 'ro', title: 'Facem un om de zăpadă', settings: 'Setări', time: 'Timp', speed: 'Viteză', snow: 'Ninsoare',
         snowLevels: ['Fulgi rari', 'Constantă', 'Deasă', 'Viscol'], windDir: 'Direcția vântului', auto: 'Auto', sound: 'Sunet', on: 'Pornit',
         birds: 'Păsări', bells: 'Clopoței', stream: 'Pârâu', play: 'Redare', pause: 'Pauză',
-        steps: ['O dimineață liniștită lângă pârâu', 'Sosesc copiii', 'Rostogolesc bulgării', 'Bulgărele mare e la locul lui', 'Ridică bulgărele mijlociu', 'Rostogolesc capul', 'Ochi și nas de morcov', 'Împodobesc omul de zăpadă', 'Omul de zăpadă e gata! Ura!'] },
+        steps: ['Sosesc copiii', 'Rostogolesc bulgării', 'Bulgărele mare e la locul lui', 'Ridică bulgărele mijlociu', 'Rostogolesc capul', 'Pun capul, ochii și nasul de morcov', 'Împodobesc omul de zăpadă', 'Omul de zăpadă e gata! Ura!'] },
   de: { _html: 'de', title: 'Wir bauen einen Schneemann', settings: 'Einstellungen', time: 'Zeit', speed: 'Tempo', snow: 'Schneefall',
         snowLevels: ['Leichtes Rieseln', 'Stetig', 'Dicht', 'Schneesturm'], windDir: 'Windrichtung', auto: 'Auto', sound: 'Ton', on: 'An',
         birds: 'Vögel', bells: 'Glöckchen', stream: 'Bach', play: 'Abspielen', pause: 'Pause',
-        steps: ['Ein stiller Morgen am Bach', 'Die Kinder kommen', 'Die Schneekugeln rollen', 'Die große Kugel steht', 'Die mittlere Kugel wird gehoben', 'Der Kopf rollt', 'Augen und eine Karottennase', 'Der Schneemann wird geschmückt', 'Der Schneemann ist fertig! Hurra!'] }
+        steps: ['Die Kinder kommen', 'Die Schneekugeln rollen', 'Die große Kugel steht', 'Die mittlere Kugel wird gehoben', 'Der Kopf rollt', 'Der Kopf kommt drauf, Augen und Karottennase', 'Der Schneemann wird geschmückt', 'Der Schneemann ist fertig! Hurra!'] }
 };
 let lang = 'hu', TX = I18N.hu;
 const $ = id => document.getElementById(id);
@@ -555,7 +555,7 @@ const snowRange = $('snowRange'), snowVal = $('snowVal'), windRange = $('windRan
 const soundOn = $('soundOn'), volRange = $('volRange'), caption = $('caption'), panel = $('panel');
 let lastStep = -1, scrubbing = false;
 
-function clockText(T) { const m = Math.round(6.5 * 60 + T * 11 * 60); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
+function clockText(T) { const m = Math.round(7 * 60 + T * 10 * 60); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
 function updateUI() {
   if (!scrubbing) timeRange.value = T.toFixed(4);
   timeVal.textContent = clockText(T);
@@ -576,11 +576,13 @@ function applyLang(code) {
 document.querySelectorAll('#langSeg button').forEach(b => b.addEventListener('click', () => applyLang(b.dataset.lang)));
 function setPlaying(v) {
   playing = v; playBtn.textContent = v ? '❚❚' : '▶'; playBtn.classList.toggle('on', v);
-  playBtn.setAttribute('aria-label', v ? TX.pause : TX.play); start();
+  playBtn.setAttribute('aria-label', v ? TX.pause : TX.play);
+  if (filmReady) { if (v) film.play().catch(() => {}); else film.pause(); }
+  start();
 }
 playBtn.addEventListener('click', () => setPlaying(!playing));
-timeRange.addEventListener('input', () => { scrubbing = true; T = parseFloat(timeRange.value); updateUI(); if (reduceMotion) start(); });
-timeRange.addEventListener('change', () => { scrubbing = false; });
+timeRange.addEventListener('input', () => { scrubbing = true; T = parseFloat(timeRange.value); seekFilm(T); updateUI(); if (reduceMotion) start(); });
+timeRange.addEventListener('change', () => { seekFilm(T); scrubbing = false; });
 speedRange.addEventListener('input', () => { speed = parseFloat(speedRange.value); speedVal.textContent = (Math.round(speed * 100) / 100) + '×'; });
 snowRange.addEventListener('input', () => { intensity = parseFloat(snowRange.value); setActiveFlakes(targetFlakeCount()); updateSnowLabel(); });
 windRange.addEventListener('input', () => { windAuto = false; windAutoBox.checked = false; windDirManual = parseFloat(windRange.value); });
@@ -608,12 +610,12 @@ try { initial = localStorage.getItem('snowmen-lang') || ((navigator.language || 
 if (!I18N[initial]) initial = 'hu';
 if (qs.has('lang') && I18N[qs.get('lang')]) initial = qs.get('lang');
 if (qs.has('snow')) { intensity = clamp(parseFloat(qs.get('snow')) || 0, 0, 1.2); snowRange.value = intensity; }
-if (reduceMotion && !qs.has('t')) { T = 0.93; playing = false; }
+if (reduceMotion && !qs.has('t')) { T = 0.95; playing = false; }
 resize();
 applyLang(initial);
 setPlaying(playing);
 // test hook: advance the simulation without waiting for frames
-window.__snowmen = { setT: v => { T = v; }, step: dt => { step(dt); draw(); } };
+window.__snowmen = { setT: v => { T = v; seekFilm(v); }, step: dt => { step(dt); draw(); }, film };
 start();
 })();
 </script>
