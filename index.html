@@ -169,7 +169,7 @@ const backOut = f => { const c = 1.9; f -= 1; return 1 + (c + 1) * f * f * f + c
 let seed = 1;
 const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
-const DURATION = 80;               // fallback day length before the film loads
+const DURATION = 60;               // fallback day length before the film loads
 
 const canvas = document.getElementById('scene');
 const ctx = canvas.getContext('2d');
@@ -225,7 +225,7 @@ function drawFilm() {
 }
 let view = { dx: 0, dy: 0, w: 1, h: 1 };
 
-const STEPS = [0, 0.11, 0.35, 0.40, 0.50, 0.64, 0.77, 0.89];
+const STEPS = [0, 0.147, 0.368, 0.388, 0.505, 0.589, 0.733, 0.896];
 function stepIndex(T) { let i = 0; for (let k = 0; k < STEPS.length; k++) if (T >= STEPS[k]) i = k; return i; }
 
 function brookSparkle(time) {

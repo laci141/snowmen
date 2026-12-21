@@ -22,6 +22,7 @@
 - Late afternoon stays close to the film's colours; the end of the day is gently darker (about 24%).
 
 ### Fixed
+- Video cut to 60 s: removed the floating giant snowball, the two-ball jump, the camera jump and two ghosting crossfades; step captions retimed.
 - Branch preview builds: `wrangler.jsonc` gets the empty `previews` block that `wrangler preview` needs.
 
 ### Removed
