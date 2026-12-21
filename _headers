@@ -1,0 +1,12 @@
+# The film and poster rarely change: cache them for a day.
+# The page itself must be revalidated so updates show up immediately.
+
+/video/*
+  Cache-Control: public, max-age=86400
+
+/*.html
+  Cache-Control: public, max-age=0, must-revalidate
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
