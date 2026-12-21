@@ -5,8 +5,8 @@ Let's build a snowman!
 Open `index.html` in a browser. No build step, no external libraries.
 
 Three children build a snowman on the bank of a winter stream. The story is told
-by eight watercolor paintings in `img/` (`stage-0.jpg` … `stage-7.jpg`, made with
-Gemini): empty bank, the kids arrive, rolling, lifting, the head, the face,
+by nine watercolor paintings in `img/` (`stage-0.jpg` … `stage-8.jpg`, made with
+Gemini): empty bank, the kids arrive, rolling, the big ball in place, lifting, the head, the face,
 decorating, done. The code crossfades them with a slow camera drift and adds
 everything that moves: the light of the hour (dawn, warm sunrise, white noon,
 golden sunset with sun rays, blue dusk), falling snow, sparkles on the brook and

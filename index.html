@@ -177,10 +177,10 @@ let W = 0, H = 0, dpr = 1, isMobile = false;
 const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* ============================== painted stages ============================== */
-// The build is told by eight watercolor paintings (img/stage-N.jpg). The code adds
+// The build is told by nine watercolor paintings (img/stage-N.jpg). The code adds
 // everything that moves: slow camera drift, crossfades, the light of the hour,
 // falling snow, the sparkling brook and the sound.
-const N_STAGES = 8;
+const N_STAGES = 9;
 const stages = [];
 for (let i = 0; i < N_STAGES; i++) {
   const im = new Image();
@@ -534,19 +534,19 @@ const I18N = {
   hu: { _html: 'hu', title: 'Hóemberépítés', settings: 'Beállítások', time: 'Idő', speed: 'Sebesség', snow: 'Hóesés',
         snowLevels: ['Szállingózás', 'Kitartó', 'Sűrű', 'Hóvihar'], windDir: 'Szélirány', auto: 'Auto', sound: 'Hang', on: 'Be',
         birds: 'Madarak', bells: 'Csengők', stream: 'Patak', play: 'Lejátszás', pause: 'Szünet',
-        steps: ['Csendes reggel a patakparton', 'Megérkeznek a gyerekek', 'Gurulnak a hógolyók', 'Felemelik a középső golyót', 'Gurul a fej', 'Szem és répaorr', 'Díszítik a hóembert', 'Kész a hóember! Hurrá!'] },
+        steps: ['Csendes reggel a patakparton', 'Megérkeznek a gyerekek', 'Gurulnak a hógolyók', 'A nagy golyó a helyén', 'Felemelik a középső golyót', 'Gurul a fej', 'Szem és répaorr', 'Díszítik a hóembert', 'Kész a hóember! Hurrá!'] },
   en: { _html: 'en', title: 'Building a Snowman', settings: 'Settings', time: 'Time', speed: 'Speed', snow: 'Snowfall',
         snowLevels: ['Light flurry', 'Steady', 'Heavy', 'Snowstorm'], windDir: 'Wind direction', auto: 'Auto', sound: 'Sound', on: 'On',
         birds: 'Birds', bells: 'Bells', stream: 'Stream', play: 'Play', pause: 'Pause',
-        steps: ['A quiet morning by the stream', 'The kids arrive', 'Rolling the snowballs', 'Lifting the middle ball', 'Rolling the head', 'Eyes and a carrot nose', 'Decorating the snowman', 'The snowman is ready! Hooray!'] },
+        steps: ['A quiet morning by the stream', 'The kids arrive', 'Rolling the snowballs', 'The big ball is in place', 'Lifting the middle ball', 'Rolling the head', 'Eyes and a carrot nose', 'Decorating the snowman', 'The snowman is ready! Hooray!'] },
   ro: { _html: 'ro', title: 'Facem un om de zăpadă', settings: 'Setări', time: 'Timp', speed: 'Viteză', snow: 'Ninsoare',
         snowLevels: ['Fulgi rari', 'Constantă', 'Deasă', 'Viscol'], windDir: 'Direcția vântului', auto: 'Auto', sound: 'Sunet', on: 'Pornit',
         birds: 'Păsări', bells: 'Clopoței', stream: 'Pârâu', play: 'Redare', pause: 'Pauză',
-        steps: ['O dimineață liniștită lângă pârâu', 'Sosesc copiii', 'Rostogolesc bulgării', 'Ridică bulgărele mijlociu', 'Rostogolesc capul', 'Ochi și nas de morcov', 'Împodobesc omul de zăpadă', 'Omul de zăpadă e gata! Ura!'] },
+        steps: ['O dimineață liniștită lângă pârâu', 'Sosesc copiii', 'Rostogolesc bulgării', 'Bulgărele mare e la locul lui', 'Ridică bulgărele mijlociu', 'Rostogolesc capul', 'Ochi și nas de morcov', 'Împodobesc omul de zăpadă', 'Omul de zăpadă e gata! Ura!'] },
   de: { _html: 'de', title: 'Wir bauen einen Schneemann', settings: 'Einstellungen', time: 'Zeit', speed: 'Tempo', snow: 'Schneefall',
         snowLevels: ['Leichtes Rieseln', 'Stetig', 'Dicht', 'Schneesturm'], windDir: 'Windrichtung', auto: 'Auto', sound: 'Ton', on: 'An',
         birds: 'Vögel', bells: 'Glöckchen', stream: 'Bach', play: 'Abspielen', pause: 'Pause',
-        steps: ['Ein stiller Morgen am Bach', 'Die Kinder kommen', 'Die Schneekugeln rollen', 'Die mittlere Kugel wird gehoben', 'Der Kopf rollt', 'Augen und eine Karottennase', 'Der Schneemann wird geschmückt', 'Der Schneemann ist fertig! Hurra!'] }
+        steps: ['Ein stiller Morgen am Bach', 'Die Kinder kommen', 'Die Schneekugeln rollen', 'Die große Kugel steht', 'Die mittlere Kugel wird gehoben', 'Der Kopf rollt', 'Augen und eine Karottennase', 'Der Schneemann wird geschmückt', 'Der Schneemann ist fertig! Hurra!'] }
 };
 let lang = 'hu', TX = I18N.hu;
 const $ = id => document.getElementById(id);
