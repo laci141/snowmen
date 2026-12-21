@@ -17,5 +17,8 @@
 - More snow: +50% at the lightest flurry, +30% at the storm.
 - Stream sound at most 10% of its former loudness.
 
+### Fixed
+- Branch preview builds: `wrangler.jsonc` gets the empty `previews` block that `wrangler preview` needs.
+
 ### Removed
 - Canvas-drawn characters and the crossfaded stage paintings, replaced by the video.
