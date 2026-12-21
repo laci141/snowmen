@@ -17,7 +17,7 @@ without them the browser cannot seek.
 ## Controls
 
 - **Time** — scrub to any moment of the build; play / pause.
-- **Speed** — 0.25×–4× (one full day is 80 s at 1×).
+- **Speed** — 0.5×–2× (one full day is 80 s at 1×).
 - **Snowfall** — light flurry to snowstorm.
 - **Wind direction** — auto (wanders left and right) or manual; gusts and swirls on top.
 - **Sound** — master volume plus birds, bells and stream, each with its own level.

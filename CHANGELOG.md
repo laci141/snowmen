@@ -9,7 +9,13 @@
 - Snowfall from Winter Cabin with intensity slider, wind direction (auto or manual), gusts and swirls.
 - Synthesized sound: birdsong, a few small bells and the brook, each with its own volume.
 - Cloudflare Workers deploy files: `wrangler.jsonc`, `_headers`, `.assetsignore`.
-- Controls: time scrubber, play/pause, speed 0.25×–4×, HU/EN/RO/DE.
+- Controls: time scrubber, play/pause, speed 0.5×–2×, HU/EN/RO/DE.
+- Flowing-water streaks that travel down the brook.
+
+### Changed
+- Step caption: box 30% smaller, text 20% smaller.
+- More snow: +50% at the lightest flurry, +30% at the storm.
+- Stream sound at most 10% of its former loudness.
 
 ### Removed
 - Canvas-drawn characters and the crossfaded stage paintings, replaced by the video.
