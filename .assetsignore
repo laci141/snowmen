@@ -1,5 +1,9 @@
+# Everything here is excluded from the deployed site (gitignore syntax).
 .git
 .github
+.wrangler
+.assetsignore
+wrangler.jsonc
 README.md
 CHANGELOG.md
 LICENSE

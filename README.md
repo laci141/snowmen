@@ -24,3 +24,10 @@ without them the browser cannot seek.
 - **Language** — HU / EN / RO / DE.
 
 URL parameters for testing: `?t=0.5` (start time 0–1), `?pause`, `?snow=0.8`, `?lang=en`.
+
+## Deployment
+
+Plain static files, no build step, deployed like wintercabin: a Cloudflare
+Worker (Workers & Pages → Import a repository → `snowmen`) rebuilds on every
+push to `main`. `wrangler.jsonc` names the Worker and serves the repo root,
+`.assetsignore` keeps the docs and git plumbing out, `_headers` sets caching.

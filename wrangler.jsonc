@@ -1,0 +1,11 @@
+{
+  // Cloudflare Workers static assets, same setup as wintercabin. Pairs with
+  // .assetsignore so the repo's plumbing and docs are never served.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "snowmen",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+  "assets": {
+    "directory": "."
+  }
+}
