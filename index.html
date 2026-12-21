@@ -282,6 +282,49 @@ function flowingWater(dt) {
   }
 }
 
+// The cabin stands still in the film (checked frame by frame), so its windows and
+// chimney sit at fixed spots of the 1280×720 frame.
+const CABIN_WINDOWS = [[856, 204.5, 6, 7], [846, 220, 6, 6], [867.5, 220, 6, 6], [884.5, 220.5, 6, 6], [901.5, 220, 6, 6]];
+const CHIMNEY = [880.5, 178];
+const vx = x => view.dx + x / 1280 * view.w, vy = y => view.dy + y / 720 * view.h, vs = v => v / 1280 * view.w;
+const SMOKE_N = 34;
+const smokeAge = new Float32Array(SMOKE_N), smokeLife = new Float32Array(SMOKE_N), smokeSeed = new Float32Array(SMOKE_N), smokeSize = new Float32Array(SMOKE_N);
+for (let i = 0; i < SMOKE_N; i++) { smokeLife[i] = 6 + Math.random() * 6; smokeAge[i] = Math.random() * smokeLife[i]; smokeSeed[i] = Math.random() * 100; smokeSize[i] = 0.7 + Math.random() * 0.6; }
+function chimneySmoke(dt) {
+  // grey puffs of uneven size and life; each wanders on its own slow, jumbled
+  // path and leans with the wind, so the plume curls instead of rising straight
+  for (let i = 0; i < SMOKE_N; i++) {
+    smokeAge[i] += dt;
+    if (smokeAge[i] > smokeLife[i]) { smokeAge[i] = 0; smokeLife[i] = 6 + Math.random() * 6; smokeSeed[i] = Math.random() * 100; smokeSize[i] = 0.7 + Math.random() * 0.6; }
+    const a = smokeAge[i] / smokeLife[i], sd = smokeSeed[i], t = clock * 0.35 + sd;
+    const wander = Math.sin(t * 1.3 + a * 5) * 7 + Math.sin(t * 0.7 + sd * 2.1 + a * 9) * 5 + Math.sin(t * 2.3 + a * 3) * 3;
+    const x = CHIMNEY[0] + a * 75 * (0.25 + wind * 0.75) + wander * a;
+    const y = CHIMNEY[1] - a * (80 + Math.sin(sd) * 20) - Math.sin(t * 0.9 + sd) * 4 * a;
+    const r = (3.5 + a * 19) * smokeSize[i];
+    const al = 0.42 * Math.sin(Math.min(1, a * 5) * Math.PI / 2) * Math.pow(1 - a, 1.3);
+    const c = Math.round(L(150, 196, a));      // darker grey at the chimney, paler as it thins out
+    const gr = ctx.createRadialGradient(vx(x), vy(y), 0, vx(x), vy(y), vs(r));
+    gr.addColorStop(0, `rgba(${c},${c},${c + 8},${al})`); gr.addColorStop(1, `rgba(${c},${c},${c + 8},0)`);
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(vx(x), vy(y), vs(r), 0, Math.PI * 2); ctx.fill();
+  }
+}
+function cabinWindows() {
+  // warm lamplight from inside: a soft round amber glow, faint by day, strongest at dusk
+  const k = 0.65 * (0.12 + 0.88 * Math.max(light.dusk, light.night));
+  ctx.globalCompositeOperation = 'screen';
+  for (const [x, y, w, h] of CABIN_WINDOWS) {
+    const R0 = vs(13);
+    const gr = ctx.createRadialGradient(vx(x), vy(y), 0, vx(x), vy(y), R0);
+    gr.addColorStop(0, `rgba(255,150,50,${0.75 * k})`);
+    gr.addColorStop(0.35, `rgba(240,120,40,${0.35 * k})`);
+    gr.addColorStop(1, 'rgba(220,100,30,0)');
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(vx(x), vy(y), R0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = `rgba(255,170,70,${0.6 * k})`;
+    ctx.beginPath(); ctx.ellipse(vx(x), vy(y), vs(w * 0.5), vs(h * 0.5), 0, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalCompositeOperation = 'source-over';
+}
+
 function makeGrain() {
   const c = document.createElement('canvas'); c.width = c.height = 256;
   const x = c.getContext('2d'), id = x.createImageData(256, 256), d = id.data;
@@ -302,12 +345,13 @@ function computeLight(T) {
   light.alt = alt; light.night = night; light.warm = warm;
   light.sunX = L(0.04, 0.96, dayF);
   light.sunY = 0.34 - alt * 0.36;
-  light.tint = mix(mix([255, 255, 255], [255, 198, 156], warm * 0.8), [92, 100, 164], night * 0.8);
+  light.dusk = smooth(seg(T, 0.84, 1));        // the end of the day darkens gently (about 24%)
+  light.tint = mix(mix(mix([255, 255, 255], [255, 198, 156], warm * 0.8), [160, 165, 220], light.dusk * 0.385), [92, 100, 164], night * 0.8).map(v => v * (1 - 0.24 * light.dusk));
 }
 
 
 /* ============================== snowfall (from Winter Cabin) ============================== */
-const MAXF = 5000;
+const MAXF = 8000;
 const fx = new Float32Array(MAXF), fy = new Float32Array(MAXF), fs = new Float32Array(MAXF), fv = new Float32Array(MAXF),
   fp = new Float32Array(MAXF), fa = new Float32Array(MAXF), fo = new Float32Array(MAXF), fl = new Uint8Array(MAXF), fw = new Float32Array(MAXF);
 let activeFlakes = 0, intensity = 0.5;
@@ -330,7 +374,7 @@ function spawnFlake(i, anywhere) {
 }
 function targetFlakeCount() {
   if (reduceMotion) return 0;
-  const boost = L(1.5, 1.3, intensity / 1.2);   // more snow: +50% at the lightest, +30% at the storm
+  const boost = L(1.5, 1.3, intensity / 1.2) * 1.3 * 1.25;   // +50% at the lightest, +30% at the storm, then +30% and +25% all day
   const n = Math.round((150 + intensity * 620) * (1 + intensity * 2.6) * boost);
   return Math.min(MAXF, Math.round(n * (isMobile ? 0.5 : 1)));
 }
@@ -501,6 +545,7 @@ function draw() {
   ctx.imageSmoothingQuality = 'high';
   ctx.fillStyle = '#e9eef4'; ctx.fillRect(0, 0, W, H);
   drawFilm();
+  chimneySmoke(lastDt);
   flowingWater(lastDt);
   brookSparkle(time);
   // the light of the hour: tint, warm sun glow from the sun's side, cool shade on the other
@@ -535,6 +580,7 @@ function draw() {
     ctx.restore();
   }
   ctx.globalCompositeOperation = 'source-over';
+  cabinWindows();
   drawFlakes();
   const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.45, W / 2, H / 2, Math.max(W, H) * 0.75);
   vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, `rgba(80,66,96,${0.18 + light.night * 0.25})`);

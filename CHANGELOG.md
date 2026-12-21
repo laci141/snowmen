@@ -11,11 +11,15 @@
 - Cloudflare Workers deploy files: `wrangler.jsonc`, `_headers`, `.assetsignore`.
 - Controls: time scrubber, play/pause, speed 0.5×–2×, HU/EN/RO/DE.
 - Flowing-water streaks that travel down the brook.
+- Cabin windows glow with a soft, warm amber light, faint by day and stronger at dusk.
+- Grey chimney smoke drifts up all day, wandering with the wind.
 
 ### Changed
 - Step caption: box 30% smaller, text 20% smaller.
 - More snow: +50% at the lightest flurry, +30% at the storm.
 - Stream sound at most 10% of its former loudness.
+- Snowfall about 60% heavier all day (×1.3, then ×1.25).
+- Late afternoon stays close to the film's colours; the end of the day is gently darker (about 24%).
 
 ### Fixed
 - Branch preview builds: `wrangler.jsonc` gets the empty `previews` block that `wrangler preview` needs.
